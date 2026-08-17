@@ -1,221 +1,243 @@
-# 📘 README — Criando sua Primeira API com TypeScript e Express
+# aula-api (TypeScript)
 
-## 🎯 Objetivo
-Neste guia você vai aprender a criar uma **API REST** simples utilizando **Node.js**, **Express** e **TypeScript**.  
-Ao final, você terá um projeto rodando localmente que responde a requisições HTTP.
+Este README mostra um passo a passo para criar a mesma API do projeto original, porém usando TypeScript.
 
----
+## Pré-requisitos
+- Node.js (v16+ recomendado)
+- npm
 
-## 🚀 Passo a passo
-
-### 1️⃣ Criar a pasta do projeto
-```bash
-mkdir api-typescript
-cd api-typescript
-```
-
-### 2️⃣ Iniciar o projeto Node.js
+## 1) Inicializar o projeto
 ```bash
 npm init -y
 ```
-> Isso cria o arquivo `package.json`, que guarda as informações e dependências do projeto.
 
----
-
-### 3️⃣ Instalar dependências
-**Dependência principal (produção):**
-```bash
-npm install express
+Crie um arquivo `.gitignore` com pelo menos:
+```
+node_modules
+dist
+.env
 ```
 
-**Dependências de desenvolvimento:**
+## 2) Instalar dependências
 ```bash
+npm install express
 npm install -D typescript ts-node-dev @types/node @types/express
 ```
 
-- `typescript`: compilador TS  
-- `ts-node-dev`: roda o projeto em TS sem precisar compilar manualmente  
-- `@types/...`: fornece tipagem para Node.js e Express  
+## 3) Configurar TypeScript
+Para este projeto de API com Express, a configuração mais adequada é usar `module: "CommonJS"` e `moduleResolution: "node"`, porque o projeto roda em Node.js com a estrutura de backend tradicional. Isso evita conflitos com imports e com a compatibilidade do Express em ambiente comum.
 
----
-
-### 4️⃣ Criar o arquivo de configuração do TypeScript
+Para gerar a base do arquivo, o comando correto é:
 ```bash
+npm install -D typescript @types/node @types/express ts-node-dev
 npx tsc --init
 ```
 
-Edite o arquivo `tsconfig.json` para ter as opções abaixo:
+Depois de gerar o arquivo, ajuste o `tsconfig.json` para algo como:
 ```json
 {
   "compilerOptions": {
     "target": "ES2020",
-    "module": "commonjs",
-    "outDir": "./dist",
+    "module": "CommonJS",
+    "moduleResolution": "node",
     "rootDir": "./src",
+    "outDir": "./dist",
     "strict": true,
-    "esModuleInterop": true
-  }
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules", "dist"]
 }
 ```
 
----
+### Por que este `tsconfig` é o mais adequado?
+- `module: "CommonJS"` — é o padrão usado por grande parte das APIs Node.js/Express.
+- `moduleResolution: "node"` — evita problemas de resolução de módulos no ambiente Node.
+- `target: "ES2020"` — moderno e compatível com versões recentes do Node.
+- `rootDir` e `outDir` — organizam a compilação em `src` e `dist`.
+- `types: ["node"]` — garante tipagem correta para `process`, `require`, etc.
+- `strict: true` — ativa checagem mais segura do TypeScript.
 
-### 5️⃣ Estruturar o projeto
-Crie as pastas principais:
-```bash
-mkdir src src/routes src/controllers
-```
+> O arquivo gerado automáticamente pelo `npx tsc --init` pode incluir opções mais voltadas para React ou Node avançado, mas para esse projeto de backend Express, essas opções extras não são necessárias e podem causar confusão.
 
-A estrutura ficará assim:
-```
-src/
- ├── controllers/
- │    └── UserController.ts
- ├── routes/
- │    └── userRoutes.ts
- └── server.ts
-```
+## 4) Estrutura de pastas
+- `src/` — código TypeScript
+- `dist/` — saída compilada (gerada pelo `tsc`)
 
----
-
-### 6️⃣ Configurar scripts no `package.json`
-Abra o arquivo `package.json` e adicione os scripts:
-
-```json
-"scripts": {
-  "dev": "ts-node-dev --respawn src/server.ts",
-  "build": "tsc",
-  "start": "node dist/server.js"
-}
-```
-
-- `dev`: roda a API em modo desenvolvimento  
-- `build`: compila os arquivos TS para JS  
-- `start`: roda o projeto já compilado  
-
----
-
-### 7️⃣ Criar o servidor (server.ts)
-
-Crie o arquivo `src/server.ts` com o seguinte código:
-
+## 5) Código da API (TypeScript)
+Crie o arquivo `src/index.ts` com o conteúdo abaixo:
 ```ts
-import express from "express";
-import userRoutes from "./routes/userRoutes";
+import express, { Request, Response } from 'express';
 
 const app = express();
+const PORT = 3000;
+
 app.use(express.json());
 
-// Rotas
-app.use("/users", userRoutes);
-
-const PORT = 3000;
-app.listen(PORT, () => {
-  console.log(`🚀 Server running at http://localhost:${PORT}`);
-});
-```
-
----
-
-### 8️⃣ Criar as rotas (userRoutes.ts)
-
-Crie o arquivo `src/routes/userRoutes.ts`:
-
-```ts
-import { Router } from "express";
-import { UserController } from "../controllers/UserController";
-
-const router = Router();
-const userController = new UserController();
-
-router.get("/", (req, res) => userController.getAll(req, res));
-router.get("/:id", (req, res) => userController.getById(req, res));
-router.post("/", (req, res) => userController.create(req, res));
-router.put("/:id", (req, res) => userController.update(req, res));
-router.delete("/:id", (req, res) => userController.delete(req, res));
-
-export default router;
-```
-
----
-
-### 9️⃣ Criar o controller (UserController.ts)
-
-Crie o arquivo `src/controllers/UserController.ts`:
-
-```ts
-import { Request, Response } from "express";
-
-interface User {
+interface Usuario {
   id: number;
-  name: string;
-  email: string;
+  nome: string;
 }
 
-export class UserController {
-  private users: User[] = [];
-  private idCounter = 1;
+let usuarios: Usuario[] = [
+  { id: 1, nome: 'João' },
+  { id: 2, nome: 'Maria' }
+];
 
-  getAll(req: Request, res: Response): Response {
-    return res.json(this.users);
+app.get('/api/usuarios', (req: Request, res: Response) => {
+  res.json(usuarios);
+});
+
+app.post('/api/usuarios', (req: Request, res: Response) => {
+  const novoUsuario: Usuario = { id: usuarios.length + 1, ...req.body } as Usuario;
+  usuarios.push(novoUsuario);
+  res.status(201).json(novoUsuario);
+});
+
+app.put('/api/usuarios/:id', (req: Request, res: Response) => {
+  const id = Number(req.params.id);
+  const idx = usuarios.findIndex(u => u.id === id);
+  if (idx > -1) {
+    usuarios[idx] = { id, ...req.body } as Usuario;
+    res.json(usuarios[idx]);
+  } else {
+    res.status(404).json({ message: 'Usuário não encontrado' });
   }
+});
 
-  getById(req: Request, res: Response): Response {
-    const id = Number(req.params.id);
-    const user = this.users.find(u => u.id === id);
-    return user ? res.json(user) : res.status(404).json({ message: "User not found" });
-  }
+app.delete('/api/usuarios/:id', (req: Request, res: Response) => {
+  const id = Number(req.params.id);
+  usuarios = usuarios.filter(u => u.id !== id);
+  res.status(204).send();
+});
 
-  create(req: Request, res: Response): Response {
-    const { name, email } = req.body;
-    const newUser: User = { id: this.idCounter++, name, email };
-    this.users.push(newUser);
-    return res.status(201).json(newUser);
-  }
+app.listen(PORT, () => console.log(`Servidor rodando na porta ${PORT}`));
+```
 
-  update(req: Request, res: Response): Response {
-    const id = Number(req.params.id);
-    const { name, email } = req.body;
-    const user = this.users.find(u => u.id === id);
-    if (!user) return res.status(404).json({ message: "User not found" });
-
-    user.name = name ?? user.name;
-    user.email = email ?? user.email;
-    return res.json(user);
-  }
-
-  delete(req: Request, res: Response): Response {
-    const id = Number(req.params.id);
-    this.users = this.users.filter(u => u.id !== id);
-    return res.status(204).send();
-  }
+## 6) Scripts úteis no `package.json`
+Adicione/atualize a seção `scripts`:
+```json
+"scripts": {
+  "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
+  "build": "tsc",
+  "start": "node dist/index.js"
 }
 ```
 
----
+- `npm run dev` — executa em modo desenvolvimento (reload automático)
+- `npm run build` — compila para `dist/`
+- `npm start` — executa a versão compilada
 
-### 🔟 Rodar a API
-Execute o comando:
-
+## 7) Executando
+- Desenvolvimento:
 ```bash
 npm run dev
 ```
+- Produção (build + start):
+```bash
+npm run build
+npm start
+```
 
-Se tudo deu certo, você verá no terminal:
+## 8) Testando endpoints (exemplos com `curl`)
+- Listar usuários:
+```bash
+curl http://localhost:3000/api/usuarios
 ```
-🚀 Server running at http://localhost:3000
+- Adicionar usuário:
+```bash
+curl -X POST -H "Content-Type: application/json" -d '{"nome":"Carlos"}' http://localhost:3000/api/usuarios
 ```
+
+## 9) Usando arquivo `.rest` no VS Code
+Foi comum na aula anterior usar arquivos com extensão `.rest` para testar a API sem instalar outro programa externo. Esse tipo de arquivo funciona muito bem dentro do VS Code com uma extensão específica.
+
+### 9.1) Instalar a extensão
+No VS Code, acesse:
+1. Extensões
+2. Procure por: `REST Client`
+3. Instale a extensão de nome: `REST Client` (da Microsoft/autor aprovada no marketplace)
+
+Essa extensão permite enviar requisições HTTP diretamente pelo editor.
+
+### 9.2) Criar o arquivo `.rest`
+Crie uma pasta chamada `requests` e dentro dela um arquivo, por exemplo:
+```bash
+requests/request.rest
+```
+
+### 9.3) Estrutura básica de um arquivo `.rest`
+```http
+### GET
+GET http://localhost:3000/api/usuarios HTTP/1.1
+
+### POST
+POST http://localhost:3000/api/usuarios HTTP/1.1
+Content-Type: application/json
+
+{
+  "nome": "Carlos"
+}
+
+### PUT
+PUT http://localhost:3000/api/usuarios/3 HTTP/1.1
+Content-Type: application/json
+
+{
+  "nome": "Nome alterado"
+}
+```
+
+### 9.4) Como usar
+1. Inicie a API:
+```bash
+npm run dev
+```
+2. Abra o arquivo `.rest` no VS Code.
+3. Clique em `Send Request` acima da requisição.
+4. O resultado da resposta aparece em uma aba lateral do editor.
+
+### 9.5) Exemplo do projeto
+O arquivo usado no projeto pode ficar assim:
+```http
+### GET
+GET http://localhost:3000/api/usuarios HTTP/1.1
+
+### GET
+GET http://localhost:3000/api/usuarios/getById/3 HTTP/1.1
+
+### POST
+POST http://localhost:3001/api/usuarios HTTP/1.1
+content-type: application/json
+
+{
+    "nome": "novo usuario"
+}
+
+### PUT
+PUT http://localhost:3000/api/usuarios/3 HTTP/1.1
+content-type: application/json
+
+{
+    "nome": "nome alterado"
+}
+```
+
+### 9.6) Observações importantes
+- A porta da API precisa bater com o `PORT` definido no servidor.
+- Se você usa `3000`, todos os requests devem apontar para `http://localhost:3000`.
+- O `Content-Type: application/json` é obrigatório em requisições com body JSON.
+- Caso apareça erro de conexão, verifique se o servidor está rodando com `npm run dev`.
+- O `REST Client` funciona muito bem como alternativa ao Postman, principalmente em aulas e testes rápidos.
+
+## 10) Observações
+- Use um cliente como Postman ou Insomnia para testar rotas com payloads JSON.
+- Para projetos de API Express em Node, `CommonJS` e `moduleResolution: "node"` são a escolha mais previsível.
+- O `npx tsc --init` gera uma base padrão, mas ela pode ser ajustada para o backend que você está criando.
 
 ---
-
-## 📚 Testando a API
-
-Use [Postman](https://www.postman.com/) ou [Insomnia](https://insomnia.rest/) para enviar requisições:
-
-- `GET http://localhost:3000/users` → lista usuários  
-- `POST http://localhost:3000/users` → cria usuário (body JSON: `{ "name": "Maria", "email": "maria@email.com" }`)  
-- `GET http://localhost:3000/users/1` → busca usuário com ID 1  
-- `PUT http://localhost:3000/users/1` → atualiza usuário (body JSON: `{ "name": "Maria Silva" }`)  
-- `DELETE http://localhost:3000/users/1` → remove usuário  
-
----
+Arquivo atualizado para TypeScript com a configuração adequada para Express/Node: desenvolvimento-framework-II/AULA-API/aula-api/README.md
